@@ -15,9 +15,9 @@ in Electron (and Rust in Tauri): the same hash everywhere.
 **Live demos:**
 
 - Web app (the shared showcase screen, built by Vite):
-  <https://nikolai-tatianenko.github.io/react-native-universal-monorepo/>
+  <https://nikolai-tatianenko.github.io/universal-design-system-monorepo/>
 - Storybook (every component, light and dark, plus the Canvas board):
-  <https://nikolai-tatianenko.github.io/react-native-universal-monorepo/storybook/>
+  <https://nikolai-tatianenko.github.io/universal-design-system-monorepo/storybook/>
 
 ![The home page in the browser, dark theme](docs/screenshots/home-dark.png)
 
@@ -224,6 +224,12 @@ pnpm graph           # interactive project graph
 - [0004 NativeWind v5 + Tailwind v4, lightningcss pin](docs/adr/0004-nativewind-v5.md)
 - [0005 Utilities beat react-native-web resets in any order](docs/adr/0005-web-cascade.md)
 - [0006 One capability API, a native implementation per runtime](docs/adr/0006-platform-bridge.md)
+
+## Development milestones
+
+- **Nov 18–20, 2026:** Started the workspace, built shared tokens and UI, and added web, mobile, desktop, and extension targets with local quality checks.
+- **Nov 22–29, 2026:** Expanded the UI kit, verified native runtimes, and added the manually published web and Storybook demos.
+- **Dec 1–2, 2026:** Grouped apps by platform and refined the shared showcase and Storybook introduction.
 
 ## Status
 

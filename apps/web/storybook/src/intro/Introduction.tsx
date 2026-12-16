@@ -16,8 +16,8 @@ import {
 } from '@universal-ds/ui';
 import './intro.css';
 
-const SITE = 'https://nikolai-tatianenko.github.io/react-native-universal-monorepo/';
-const SOURCE = 'https://github.com/nikolai-tatianenko/react-native-universal-monorepo';
+const SITE = 'https://nikolai-tatianenko.github.io/universal-design-system-monorepo/';
+const SOURCE = 'https://github.com/nikolai-tatianenko/universal-design-system-monorepo';
 
 /** Storybook manager URL for a docs page. The intro renders inside the preview iframe. */
 const docs = (id: string) => `./?path=/docs/${id}--docs`;

@@ -3,8 +3,8 @@ import { Box, Button, Heading, HStack, Text, VStack } from '@universal-ds/ui';
 import { RuntimeStrip } from './RuntimeStrip';
 
 export const LINKS = {
-  source: 'https://github.com/nikolai-tatianenko/react-native-universal-monorepo',
-  storybook: 'https://nikolai-tatianenko.github.io/react-native-universal-monorepo/storybook/',
+  source: 'https://github.com/nikolai-tatianenko/universal-design-system-monorepo',
+  storybook: 'https://nikolai-tatianenko.github.io/universal-design-system-monorepo/storybook/',
 } as const;
 
 /** Soft light behind the headline. React Native 0.88 and the web both draw CSS gradients. */

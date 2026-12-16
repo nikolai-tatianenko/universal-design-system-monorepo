@@ -199,8 +199,8 @@ an item is done only when it has been **run and verified**, not when it merely c
     Linux AppImage/deb and the Windows NSIS builds and the artifact uploads.
 - [x] **Live demos: web app and Storybook.** `pages.yml` (manual) builds both read-only and
       deploys them to GitHub Pages from the default branch through the `github-pages` environment:
-      the Vite web app at <https://nikolai-tatianenko.github.io/react-native-universal-monorepo/>,
-      Storybook at <https://nikolai-tatianenko.github.io/react-native-universal-monorepo/storybook/>.
+      the Vite web app at <https://nikolai-tatianenko.github.io/universal-design-system-monorepo/>,
+      Storybook at <https://nikolai-tatianenko.github.io/universal-design-system-monorepo/storybook/>.
       Vite builds with `base: './'`, so both work under the repository subpath; checked locally
       under that subpath before each deploy. First (Storybook-only) deploy 2026-11-29, run 46214594491.
 - [ ] **Device checks still open.**

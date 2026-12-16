@@ -58,8 +58,8 @@ are available. Missing tools only block the tasks that need them, so continue wi
 ## 3. Clone and install with a 7-day minimum package age
 
 ```bash
-git clone https://github.com/nikolai-tatianenko/react-native-universal-monorepo.git
-cd react-native-universal-monorepo
+git clone https://github.com/nikolai-tatianenko/universal-design-system-monorepo.git
+cd universal-design-system-monorepo
 git checkout claude/dazzling-davinci-osrzg6
 corepack enable
 ```

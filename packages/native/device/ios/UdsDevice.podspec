@@ -9,10 +9,10 @@ Pod::Spec.new do |s|
   s.description    = package['description']
   s.license        = package['license']
   s.author         = 'universal-ds'
-  s.homepage       = 'https://github.com/nikolai-tatianenko/react-native-universal-monorepo'
+  s.homepage       = 'https://github.com/nikolai-tatianenko/universal-design-system-monorepo'
   s.platforms      = { :ios => '16.4' }
   s.swift_version  = '5.9'
-  s.source         = { git: 'https://github.com/nikolai-tatianenko/react-native-universal-monorepo.git' }
+  s.source         = { git: 'https://github.com/nikolai-tatianenko/universal-design-system-monorepo.git' }
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
