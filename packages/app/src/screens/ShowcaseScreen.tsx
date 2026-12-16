@@ -16,12 +16,17 @@ import { Hero, LINKS } from '../features/home/Hero';
 import { Pillars } from '../features/home/Pillars';
 import { InteractiveGallery } from '../features/InteractiveGallery';
 import { ThemeToggle } from '../features/ThemeToggle';
+import { WorkspaceDemo } from '../features/WorkspaceDemo';
 
 export interface ShowcaseScreenProps {
   /** Name of the host shell, e.g. "Next.js", "Expo · iOS", "Tauri". */
   host: string;
   /** Extra host-specific content rendered at the end. */
   children?: ReactNode;
+  /** Primary link to the interactive demo on the Pages showcase. */
+  demoLink?: ReactNode;
+  /** Catalog link supplied by the web host so it follows the deployment base. */
+  catalogLink?: ReactNode;
 }
 
 /** Three stacked squares: one component, many surfaces. Drawn with views, so it renders anywhere. */
@@ -84,7 +89,7 @@ const IMPLEMENTATIONS = [
  * strip, the device lab) prove the claim on whatever device shows it. The Toaster sits outside the
  * scroll view.
  */
-export function ShowcaseScreen({ host, children }: ShowcaseScreenProps) {
+export function ShowcaseScreen({ host, children, demoLink, catalogLink }: ShowcaseScreenProps) {
   const { width } = useWindowDimensions();
   const wide = width >= 960;
 
@@ -95,7 +100,18 @@ export function ShowcaseScreen({ host, children }: ShowcaseScreenProps) {
         contentContainerClassName="mx-auto w-full max-w-5xl gap-16 px-5 pt-6 pb-16"
       >
         <TopBar />
-        <Hero host={host} />
+        <Hero host={host} demoLink={demoLink} catalogLink={catalogLink} />
+        {demoLink ? (
+          <Box nativeID="workspace-demo">
+            <Section
+              title="Try a workspace"
+              description="Edit the name, change notifications, and save. This demo stays in your browser and resets when you reload."
+              testID="workspace-demo"
+            >
+              <WorkspaceDemo />
+            </Section>
+          </Box>
+        ) : null}
 
         <Section
           title="Same call, native answer"

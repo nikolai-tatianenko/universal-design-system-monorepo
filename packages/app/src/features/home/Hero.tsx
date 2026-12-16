@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Linking, useWindowDimensions } from 'react-native';
 import { Box, Button, Heading, HStack, Text, VStack } from '@universal-ds/ui';
 import { RuntimeStrip } from './RuntimeStrip';
@@ -16,10 +17,12 @@ const GLOW = {
 export interface HeroProps {
   /** The host rendering this screen, lit in the runtime strip. */
   host: string;
+  demoLink?: ReactNode;
+  catalogLink?: ReactNode;
 }
 
 /** Headline, one sentence of proof, the two places to go next, and the live runtime strip. */
-export function Hero({ host }: HeroProps) {
+export function Hero({ host, demoLink, catalogLink }: HeroProps) {
   const { width } = useWindowDimensions();
   const wide = width >= 720;
   const size = wide ? 64 : 42;
@@ -41,17 +44,19 @@ export function Hero({ host }: HeroProps) {
             One interface.{'\n'}Every device.
           </Heading>
           <Text variant="lead" className={wide ? 'max-w-xl leading-8' : 'text-lg leading-7'}>
-            A React Native design system that renders this exact screen on iOS, Android, three web
-            bundlers, Electron, Tauri and a browser extension, with native code underneath where it
-            counts.
+            One React Native component library for iOS, Android, three web bundlers, Electron, Tauri
+            and a browser extension, with a shared API for native capabilities.
           </Text>
         </VStack>
         <HStack gap={3} wrap>
-          <Button testID="hero-storybook" onPress={() => void Linking.openURL(LINKS.storybook)}>
-            Browse components
-          </Button>
+          {demoLink}
+          {catalogLink ?? (
+            <Button testID="hero-storybook" onPress={() => void Linking.openURL(LINKS.storybook)}>
+              Browse components
+            </Button>
+          )}
           <Button
-            variant="outline"
+            variant={demoLink ? 'ghost' : 'outline'}
             testID="hero-source"
             onPress={() => void Linking.openURL(LINKS.source)}
           >

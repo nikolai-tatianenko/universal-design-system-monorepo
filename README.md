@@ -14,9 +14,9 @@ in Electron (and Rust in Tauri): the same hash everywhere.
 
 **Live demos:**
 
-- Web app (the shared showcase screen, built by Vite):
+- Live web demo (switch theme, edit and save a sample workspace, or try the runtime lab):
   <https://nikolai-tatianenko.github.io/universal-design-system-monorepo/>
-- Storybook (every component, light and dark, plus the Canvas board):
+- Storybook component catalog (every component, light and dark, plus the Canvas board):
   <https://nikolai-tatianenko.github.io/universal-design-system-monorepo/storybook/>
 
 ![The home page in the browser, dark theme](docs/screenshots/home-dark.png)

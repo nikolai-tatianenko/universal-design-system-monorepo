@@ -1,2 +1,14 @@
 @import '@universal-ds/tailwind-config/web.css';
 @import '@universal-ds/app/styles.css';
+
+@layer components {
+  .showcase-demo-link {
+    @apply inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-base font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+  }
+}
+
+@layer components {
+  .showcase-demo-link.showcase-catalog-link {
+    @apply border border-input bg-background text-foreground hover:bg-muted;
+  }
+}
