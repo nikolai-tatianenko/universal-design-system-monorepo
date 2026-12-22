@@ -517,16 +517,17 @@ describe('release.yml', () => {
       expect(options ?? {}).not.toHaveProperty('cache');
   });
 
-  // npm rejects provenance from a private repository, after Nx has already tagged. To turn it
-  // on once the repository is public, add `id-token: write` and NPM_CONFIG_PROVENANCE together.
-  it('asks for no OIDC token and no provenance while the repository is private', () => {
-    expect(release.permissions).toEqual({ contents: 'write' });
+  // The repository is public, so packages are published with npm provenance (signed build
+  // attestation through OIDC). Both settings are needed together: without `id-token: write`
+  // npm cannot mint the attestation and the publish fails after Nx has already tagged.
+  it('publishes with npm provenance through an OIDC token', () => {
+    expect(release.permissions).toEqual({ contents: 'write', 'id-token': 'write' });
     expect(nxRelease.env).toEqual({
       SPECIFIER: '${{ inputs.specifier }}',
       GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
       NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}',
+      NPM_CONFIG_PROVENANCE: 'true',
     });
-    expect(read('release.yml')).not.toMatch(/^\s*NPM_CONFIG_PROVENANCE:/m);
   });
 
   // build's output is what gets published, so it is pinned like the jobs that write.
