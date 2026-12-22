@@ -185,9 +185,10 @@ an item is done only when it has been **run and verified**, not when it merely c
     cache for `lint-native`/`tests`, clang-format for `format`, Xvfb and Chromium for `e2e`) and
     refuses unknown gates; apt packages come from `awalsh128/cache-apt-pkgs-action` pinned by
     commit, keyed by runner image.
-  - Verified 2026-12-22 (run 51008531983, all gates): apt index refresh 6 s, system packages 49 s
-    _without_ a cache hit, QualityGate **PASS 9/9**. The QualityGate report is now also printed in
-    the job log.
+  - Verified 2026-12-22, all gates, QualityGate **PASS 9/9** both times. First run (51008531983,
+    no cache): apt index refresh 6 s, system packages 49 s. Second run (51010188622, cache hit):
+    refresh 5 s, **215 packages restored in 5 s**, gates 171 s instead of 328 s (Nx cache). The
+    QualityGate report is now also printed in the job log.
   - Found on the way: the image's apt index goes stale, so the cache action resolved versions the
     mirror had already replaced (404), still reported success and saved an **empty** cache. Fixed
     by `sudo apt-get update` first and a `Check system libraries` step that fails early; the cache
