@@ -224,6 +224,11 @@ pnpm graph           # interactive project graph
 - [0004 NativeWind v5 + Tailwind v4, lightningcss pin](docs/adr/0004-nativewind-v5.md)
 - [0005 Utilities beat react-native-web resets in any order](docs/adr/0005-web-cascade.md)
 - [0006 One capability API, a native implementation per runtime](docs/adr/0006-platform-bridge.md)
+- [0007 Delay registry packages for seven days](docs/adr/0007-package-age.md)
+- [0008 Ink terminal dashboard with its own mouse input](docs/adr/0008-terminal-dashboard.md)
+- [0009 Native runtime layout contracts](docs/adr/0009-native-runtime-layout.md)
+
+Write-up: **[One design system for nine platforms: what broke and how it was fixed](docs/writeup.md)**.
 
 ## Development milestones
 
