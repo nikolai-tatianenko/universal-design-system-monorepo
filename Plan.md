@@ -92,10 +92,13 @@ an item is done only when it has been **run and verified**, not when it merely c
     throwaway Vite 8 + react-native-web app outside the repo (pnpm, isolated linker), render a
     `Button` in Chromium (Playwright): background equals the `--uds-primary` token, a click updates
     state, no console errors. `pnpm release:dry` still exits 0.
-  - Not verified: the published package under Metro (iOS/Android) or webpack/Next.js. Webpack
-    treats `.js` in a `"type": "module"` package as fully specified, so the extensionless variant
-    imports (`./color-scheme`) need `resolve.fullySpecified: false` there (Next.js and Rsbuild set
-    it for some rules; untested). `tokens` and `tailwind-config` still ship without a README.
+  - Verified 2026-12-22: the packed tarballs in fresh Next.js 16.4 apps (Turbopack and
+    `next build --webpack`, with and without `transpilePackages` for the package) and a fresh
+    Rsbuild 2.3 app. Each built, and in Chromium the button took the `--uds-primary` colour, a
+    press updated state, and there were no console errors. No `resolve.fullySpecified` change was
+    needed. The setups are in the package README; `tokens` and `tailwind-config` now have READMEs.
+  - Not verified: the published package under Metro (iOS/Android); the apps in this repo consume
+    the source instead.
 - [x] **Toast.** `toast()` / `toast.success()` / `toast.danger()` / `toast.dismiss()` + `<Toaster />`
       (`packages/ui/src/components/toast`). Variants default/success/danger; auto-dismiss (5 s)
       that pauses on hover, press and focus; the Toaster is a `role="status"` `aria-live="polite"`
@@ -176,8 +179,9 @@ an item is done only when it has been **run and verified**, not when it merely c
     reports nothing.
   - Verified locally: in a fresh clone installed with `--ignore-scripts` and the `dist/` of the
     build job copied in, `nx release --dry-run --yes` exits 0 and runs no build.
-  - Not verified: a real run on GitHub (artifact upload/download, tag push, `npm publish`); it
-    needs the `release` environment with `NPM_TOKEN`. Nx still pushes tags before it publishes, so
+  - Dry run verified on GitHub 2026-12-22 (run 51139297479). Not verified: a real run (artifact
+    upload/download, tag push, `npm publish`); it needs the `release` environment with
+    `NPM_TOKEN`. Nx still pushes tags before it publishes, so
     a failed publish leaves tags to delete by hand.
 - [x] **Faster manual CI.** Cache apt packages, and skip WebKitGTK/Rust when the selected gates
       don't need them.
@@ -226,8 +230,11 @@ an item is done only when it has been **run and verified**, not when it merely c
       (API 33), the browser, the extension popup and Electron, captured from Release and
       production builds and scrolled together through the hero, the device lab after Hash and
       the components.
-  - [ ] Tauri is missing from it: capturing its window needs Screen Recording permission for the
-        terminal. `tauri-desktop.png` is still the earlier Linux capture of the old screen.
+  - [ ] Tauri is missing from the GIF: adding a frame in step with the others needs the macOS
+        capture setup (Screen Recording permission for the terminal).
+  - [x] `tauri-desktop.png` recaptured 2026-12-22 on Linux (Xvfb): the new home page with Tauri
+        lit, and the device-lab hash from the Rust command, the same SHA-256 as on iOS and
+        Android. The OS row now shows the version.
 - [x] **Renamed to universal-ds** (2026-12-01): `@universal-ds/*` packages, `--uds-*` CSS
       variables, `Uds*` native classes, `dev.universalds.*` bundle ids. Publishing needs the npm
       scope `@universal-ds`.
