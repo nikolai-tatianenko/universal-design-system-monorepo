@@ -43,7 +43,7 @@ jobs:
           MACOS: ${{ inputs.macos }}
           WINDOWS: ${{ inputs.windows }}
         run: |
-          entries='{"name":"linux","runner":"ubuntu-latest","tauri-bundles":"appimage,deb"}'
+          entries='{"name":"linux","runner":"ubuntu-24.04","tauri-bundles":"appimage,deb"}'
           if [ "$MACOS" = true ]; then
             entries="$entries,"'{"name":"macos","runner":"macos-15","tauri-bundles":"dmg"}'
           fi
@@ -76,13 +76,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
-      # The apt cache is per runner image: an entry saved on an image that already had a package
-      # stores nothing for it, so restoring it on a newer image restores nothing (seen on
-      # ubuntu-26.04: "Restoring 0 packages", then glib-2.0 missing for Rust).
+      # The apt cache is per runner image. cache-apt-pkgs-action reports success when apt fails
+      # and then saves an EMPTY cache (seen on ubuntu-26.04: "Caching 0 installed packages").
+      # Linux runs on ubuntu-24.04 (26.04's mirror 404s WebKitGTK's GStreamer deps). If
+      # "Check system libraries" fails after a transient apt error, bump the trailing aptN.
       - name: Runner image
         id: image
         if: runner.os == 'Linux'
-        run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+        run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}-apt1" >> "$GITHUB_OUTPUT"
 
       # WebKitGTK and friends for the Tauri crate (macOS and Windows ship their webviews).
       - name: Install Linux packages (cached)

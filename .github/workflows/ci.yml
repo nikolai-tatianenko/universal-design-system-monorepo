@@ -44,7 +44,7 @@ env:
 jobs:
   check:
     name: QualityGate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # WebKitGTK: 26.04's mirror 404s its GStreamer deps
     timeout-minutes: 60
     outputs:
       artifact-id: ${{ steps.report.outputs.artifact-id }}
@@ -127,13 +127,13 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # Restores the installed files from the Actions cache instead of running apt-get each time.
-      # The apt cache is per runner image: an entry saved on an image that already had a package
-      # stores nothing for it, so restoring it on a newer image restores nothing (seen on
-      # ubuntu-26.04: "Restoring 0 packages", then glib-2.0 missing for Rust).
+      # The apt cache is per runner image. cache-apt-pkgs-action reports success when apt fails
+      # and then saves an EMPTY cache (seen on ubuntu-26.04: "Caching 0 installed packages").
+      # If "Check system libraries" fails after a transient apt error, bump the trailing aptN.
       - name: Runner image
         id: image
         if: steps.needs.outputs.packages != ''
-        run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+        run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}-apt1" >> "$GITHUB_OUTPUT"
 
       - name: Install Linux packages (cached)
         if: steps.needs.outputs.packages != ''

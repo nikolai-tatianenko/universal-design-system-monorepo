@@ -353,11 +353,15 @@ describe('ci.yml system packages', () => {
     for (const { run } of check.steps) expect(run ?? '').not.toMatch(/apt-get install/);
   });
 
-  // A cache saved on an image that already had a package stores nothing for it; restoring that
-  // entry on a newer image (ubuntu-24.04 → 26.04) restored 0 packages and Rust could not find
-  // glib-2.0. The runner image is part of the cache key, so each image builds its own cache.
+  // cache-apt-pkgs-action reports success when apt fails and then saves an empty cache (seen on
+  // ubuntu-26.04, whose mirror returned 404 for WebKitGTK's GStreamer dependencies). The key
+  // follows the runner image, and the WebKitGTK jobs stay on ubuntu-24.04.
   it('keys the apt cache by runner image', () => {
     expectImageKeyedCache(check, 'Install Linux packages (cached)');
+  });
+
+  it('runs on ubuntu-24.04, where WebKitGTK installs', () => {
+    expect(check['runs-on']).toBe('ubuntu-24.04');
   });
 
   it('checks the WebKitGTK libraries before Rust needs them', () => {
@@ -450,7 +454,7 @@ describe('desktop.yml', () => {
 
   it('runs each entry on its runner with its Tauri bundles', () => {
     expect(matrix('true', 'true').include).toEqual([
-      { name: 'linux', runner: 'ubuntu-latest', 'tauri-bundles': 'appimage,deb' },
+      { name: 'linux', runner: 'ubuntu-24.04', 'tauri-bundles': 'appimage,deb' },
       { name: 'macos', runner: 'macos-15', 'tauri-bundles': 'dmg' },
       { name: 'windows', runner: 'windows-latest', 'tauri-bundles': 'nsis' },
     ]);
