@@ -718,6 +718,18 @@ describe('native.yml', () => {
 
   // Expo SDK 58's ExpoModulesJSI declares swift-tools-version 6.2. On macos-15 (Xcode 16.4,
   // Swift 6.1) SwiftPM refused it and the simulator build failed (run 51139290773).
+  it('waits through a launcher ANR dialog in the Android flow', () => {
+    const flow = readFileSync(
+      new URL('../../../apps/mobile/expo/.maestro/device-lab.yaml', import.meta.url),
+      'utf8',
+    );
+    const launch = flow.indexOf('- launchApp:');
+    const wait = flow.search(/visible: ['"]\.\*isn\.t responding['"]/);
+    expect(wait).toBeGreaterThan(launch);
+    expect(wait).toBeLessThan(flow.indexOf('One interface'));
+    expect(flow.slice(wait, flow.indexOf('One interface'))).toContain("tapOn: 'Wait'");
+  });
+
   it('builds iOS on macos-26, whose Xcode ships Swift 6.2', () => {
     expect(ios['runs-on']).toBe('macos-26');
   });
@@ -738,15 +750,16 @@ describe('native.yml', () => {
     expect(android.steps[emulator]?.with).toMatchObject({ 'disable-linux-hw-accel': false });
   });
 
-  // A system "Pixel Launcher isn't responding" dialog covered the app on a 2-core emulator.
-  it('gives the emulator the runner cores and hides system error dialogs', () => {
+  // A system "Pixel Launcher isn't responding" dialog covered the app on a 2-core emulator, and
+  // again with hide_error_dialogs set, so the launcher gets time to settle on the home screen.
+  it('gives the emulator the runner cores and lets the launcher settle first', () => {
     const android = job(load('native.yml'), 'android');
     const emulator = android.steps.find((s) =>
       s.uses?.startsWith('reactivecircus/android-emulator-runner@'),
     );
     expect(emulator?.with).toMatchObject({ cores: 4, 'ram-size': '4096M' });
     const script = String(emulator?.with?.script).trim().split('\n');
-    expect(script[0]).toBe('adb shell settings put global hide_error_dialogs 1');
+    expect(script.slice(0, 2)).toEqual(['adb shell input keyevent KEYCODE_HOME', 'sleep 60']);
     expect(script.at(-1)).toContain('nx run mobile:e2e-android');
   });
 

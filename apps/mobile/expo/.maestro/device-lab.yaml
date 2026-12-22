@@ -2,6 +2,13 @@ appId: dev.universalds.mobile
 ---
 - launchApp:
     clearState: true
+# A freshly booted CI emulator can show "Pixel Launcher isn't responding" over the app. The dialog
+# belongs to the launcher, not the app under test: keep waiting and carry on.
+- runFlow:
+    when:
+      visible: '.*isn.t responding'
+    commands:
+      - tapOn: 'Wait'
 # The home page opens on the hero; the device lab is further down.
 - extendedWaitUntil:
     visible: 'One interface.*'

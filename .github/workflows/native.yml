@@ -103,11 +103,14 @@ jobs:
           profile: pixel_6
           disable-animations: true
           # The runner has 4 vCPUs; the action's default of 2 cores left the launcher starved, and
-          # its "isn't responding" dialog covered the app (run 51159036638).
+          # its "isn't responding" dialog covered the app (runs 51159036638, 51162428165). The
+          # launcher also gets a minute on the home screen to finish its first-boot work; the flow
+          # taps "Wait" if the dialog still appears.
           cores: 4
           ram-size: 4096M
           script: |
-            adb shell settings put global hide_error_dialogs 1
+            adb shell input keyevent KEYCODE_HOME
+            sleep 60
             MOBILE_E2E_SKIP_BUILD=1 pnpm exec nx run mobile:e2e-android --output-style=static
       - name: Upload Android runtime evidence
         if: always() && inputs.e2e
