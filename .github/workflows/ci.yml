@@ -182,10 +182,15 @@ jobs:
           pnpm exec qualitygate report --input .qualitygate-ci/result.json --output .qualitygate-ci/report.sarif --sarif
           exit "$status"
 
+      # The report goes to the job summary and to the log: the summary and artifacts are not
+      # readable through the logs API, so a blocked gate must be visible here too.
       - if: always()
         shell: bash
         run: |
-          if [ -f .qualitygate-ci/report.md ]; then cat .qualitygate-ci/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f .qualitygate-ci/report.md ]; then
+            cat .qualitygate-ci/report.md >> "$GITHUB_STEP_SUMMARY"
+            cat .qualitygate-ci/report.md
+          fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: report
