@@ -1,5 +1,9 @@
 appId: dev.universalds.desktop
 productName: universal-ds
+# Without this, electron-builder derives the binary name from the npm package name
+# (@universal-ds/desktop-electron → "@universal-dsdesktop-electron"), which the Linux AppImage
+# target rejects as unsafe in a file path. Found by the first Linux run of desktop.yml.
+executableName: universal-ds
 directories:
   output: release
 # electron-vite bundles everything the app runs (main and preload need only `electron`), so the

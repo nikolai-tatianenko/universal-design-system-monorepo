@@ -44,7 +44,7 @@ env:
 jobs:
   check:
     name: QualityGate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: ubuntu-latest moving must not change the WebKitGTK setup
     timeout-minutes: 60
     outputs:
       artifact-id: ${{ steps.report.outputs.artifact-id }}
@@ -127,12 +127,36 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # Restores the installed files from the Actions cache instead of running apt-get each time.
+      # The apt cache is per runner image. cache-apt-pkgs-action reports success when apt fails
+      # and then saves an EMPTY cache ("Caching 0 installed packages"). If "Check system
+      # libraries" fails after a transient apt error, bump the trailing aptN to retire that entry.
+      - name: Runner image
+        id: image
+        if: steps.needs.outputs.packages != ''
+        run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}-apt1" >> "$GITHUB_OUTPUT"
+
+      # The image's apt index goes stale: the cache action resolves versions from it, and the
+      # mirror had already replaced them (404 for GStreamer, gdk-pixbuf, util-linux, ...).
+      - name: Refresh apt index
+        if: steps.needs.outputs.packages != ''
+        run: sudo apt-get update
+
       - name: Install Linux packages (cached)
         if: steps.needs.outputs.packages != ''
         uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
         with:
           packages: ${{ steps.needs.outputs.packages }}
-          version: '1'
+          version: ${{ steps.image.outputs.id }}
+
+      # Fail here, with a clear message, instead of deep inside a Rust build script.
+      - name: Check system libraries
+        if: steps.needs.outputs.rust == 'true'
+        run: |
+          if ! pkg-config --exists webkit2gtk-4.1 gtk+-3.0 glib-2.0 gobject-2.0 libsoup-3.0 javascriptcoregtk-4.1; then
+            pkg-config --print-errors --exists webkit2gtk-4.1 gtk+-3.0 glib-2.0 gobject-2.0 libsoup-3.0 javascriptcoregtk-4.1 || true
+            echo "::error::WebKitGTK/GLib development files are missing after the apt cache step."
+            exit 1
+          fi
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.needs.outputs.rust == 'true'
@@ -182,10 +206,15 @@ jobs:
           pnpm exec qualitygate report --input .qualitygate-ci/result.json --output .qualitygate-ci/report.sarif --sarif
           exit "$status"
 
+      # The report goes to the job summary and to the log: the summary and artifacts are not
+      # readable through the logs API, so a blocked gate must be visible here too.
       - if: always()
         shell: bash
         run: |
-          if [ -f .qualitygate-ci/report.md ]; then cat .qualitygate-ci/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f .qualitygate-ci/report.md ]; then
+            cat .qualitygate-ci/report.md >> "$GITHUB_STEP_SUMMARY"
+            cat .qualitygate-ci/report.md
+          fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: report

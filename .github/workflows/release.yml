@@ -120,9 +120,9 @@ jobs:
     environment: release
     permissions:
       contents: write
-      # Provenance is off while the repository is private: npm rejects it from a private
-      # repository, and Nx has pushed the tags by the time it publishes. Once the repository is
-      # public, add `id-token: write` here and `NPM_CONFIG_PROVENANCE: 'true'` to `nx release`.
+      # npm provenance: the OIDC token lets npm attest which workflow and commit built the
+      # package. Needs a public repository (it is) and NPM_CONFIG_PROVENANCE on `nx release`.
+      id-token: write
     steps:
       # `==` in expressions ignores case, so a branch named `Main` would pass; bash does not.
       - name: Require the default branch
@@ -167,6 +167,7 @@ jobs:
           SPECIFIER: ${{ inputs.specifier }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: 'true'
         run: |
           args=()
           if [ -n "$SPECIFIER" ]; then args+=("$SPECIFIER"); fi

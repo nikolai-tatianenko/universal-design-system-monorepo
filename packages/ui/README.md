@@ -51,6 +51,63 @@ export default defineConfig({
 });
 ```
 
+### Next.js
+
+Works with Turbopack (the default) and with webpack (`next build --webpack`). Checked with the
+packed tarballs in a fresh Next.js 16 app: the button takes the `--uds-primary` colour, a press
+updates state, and there are no console errors.
+
+```ts
+// next.config.ts
+const extensions = [
+  '.web.tsx',
+  '.web.ts',
+  '.web.js',
+  '.tsx',
+  '.ts',
+  '.jsx',
+  '.js',
+  '.mjs',
+  '.json',
+];
+
+const config: NextConfig = {
+  transpilePackages: ['react-native-css', 'react-native-web'],
+  turbopack: {
+    resolveAlias: { 'react-native': 'react-native-web' },
+    resolveExtensions: extensions,
+  },
+  webpack: (webpackConfig) => {
+    webpackConfig.resolve.alias = {
+      ...webpackConfig.resolve.alias,
+      'react-native$': 'react-native-web',
+    };
+    webpackConfig.resolve.extensions = extensions;
+    return webpackConfig;
+  },
+};
+```
+
+Components using hooks need `'use client'` in the App Router.
+
+### Rsbuild (Rspack)
+
+```ts
+// rsbuild.config.ts
+export default defineConfig({
+  plugins: [pluginReact()],
+  source: { define: { __DEV__: JSON.stringify(process.env.NODE_ENV !== 'production') } },
+  resolve: {
+    alias: { 'react-native$': 'react-native-web' },
+    extensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.mjs', '.js', '.jsx', '.json'],
+  },
+});
+```
+
+No `resolve.fullySpecified` change was needed with Next.js 16.4 (webpack and Turbopack) or Rsbuild
+2.3: both resolve the extensionless platform-variant imports in `dist/`. Checked the same way as
+Next.js.
+
 ## License
 
 Apache-2.0

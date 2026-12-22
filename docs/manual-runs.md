@@ -38,17 +38,23 @@ use `git commit --no-verify` or `git push --no-verify`. To remove them, run
 
 From **Actions → workflow → Run workflow**, or with the GitHub CLI:
 
-| Workflow                      | What it runs                                                                                                                             | Example                                                                    |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `CI (manual)`                 | QualityGate: all gates or a selection; optional commit status / PR report / remote-cache write / Storybook artifact                      | `gh workflow run ci.yml --ref <branch> -f gates=all`                       |
-| `Native builds (manual)`      | `mobile:build-android` and/or `mobile:build-ios` (Debug or Release), artifacts uploaded                                                  | `gh workflow run native.yml --ref <branch> -f android=true -f ios=true`    |
-| `Desktop installers (manual)` | Unsigned Electron (AppImage/DMG/NSIS) and Tauri (AppImage + deb/DMG/NSIS) builds, artifacts uploaded; Linux always, macOS/Windows opt-in | `gh workflow run desktop.yml --ref <branch> -f macos=true -f windows=true` |
-| `Release`                     | `nx release` (dry run by default; a real one only from `main`: a read-only `build` job, then `release` publishes)                        | `gh workflow run release.yml -f dry-run=false`                             |
+| Workflow                      | What it runs                                                                                                                                | Example                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `CI (manual)`                 | QualityGate: all gates or a selection; optional commit status / PR report / remote-cache write / Storybook artifact                         | `gh workflow run ci.yml --ref <branch> -f gates=all`                       |
+| `Native builds (manual)`      | `mobile:build-android` and/or `mobile:build-ios` (Debug or Release), artifacts uploaded; `e2e` adds the Android Maestro flow on an emulator | `gh workflow run native.yml --ref <branch> -f android=true -f ios=true`    |
+| `Desktop installers (manual)` | Unsigned Electron (AppImage/DMG/NSIS) and Tauri (AppImage + deb/DMG/NSIS) builds, artifacts uploaded; Linux always, macOS/Windows opt-in    | `gh workflow run desktop.yml --ref <branch> -f macos=true -f windows=true` |
+| `Release`                     | `nx release` (dry run by default; a real one only from `main`: a read-only `build` job, then `release` publishes)                           | `gh workflow run release.yml -f dry-run=false`                             |
+
+`native.yml` cancels an earlier run on the same branch (`cancel-in-progress`), so start Android
+and iOS in one run (`-f android=true -f ios=true`) rather than as two dispatches.
 
 `CI (manual)` installs only what the selected gates use: WebKitGTK and the Rust cache for
 `lint-native` and `tests`, clang-format for `format`, Xvfb and Chromium for `e2e`. The apt packages
-are restored from the Actions cache (`awalsh128/cache-apt-pkgs-action`, pinned by commit), so a
-second run with the same package list skips `apt-get`.
+are restored from the Actions cache (`awalsh128/cache-apt-pkgs-action`, pinned by commit, keyed by
+runner image), so a second run with the same package list skips the downloads. `apt-get update` runs
+first (the image's index goes stale and the mirror then answers 404), and `Check system libraries`
+stops the job early if WebKitGTK/GLib are still missing. That action saves an _empty_ cache when apt
+fails; to retire such an entry, bump the `aptN` suffix in the `Runner image` step.
 
 To turn automatic CI back on, add a `pull_request:` (and/or `push:`) trigger next to
 `workflow_dispatch:` in `.github/workflows/ci.yml`.

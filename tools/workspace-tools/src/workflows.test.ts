@@ -281,6 +281,43 @@ function systemPackages(script: string | undefined, gates: string) {
   }
 }
 
+/** The apt cache version comes from a step that reads the runner image, run before it. */
+function expectImageKeyedCache(target: Job, name: string) {
+  const image = step(target, 'Runner image');
+  expect(image.run).toContain('ImageOS');
+  expect(image.run).toContain('ImageVersion');
+  const apt = step(target, name);
+  expect(apt.with).toMatchObject({ version: '${{ steps.image.outputs.id }}' });
+  expect(target.steps.indexOf(image)).toBeLessThan(target.steps.indexOf(apt));
+}
+
+/**
+ * The runner image's apt index goes stale: the cache action resolved versions from it and the
+ * mirror returned 404 for them (seen on ubuntu-24.04 and 26.04). The index is refreshed first.
+ */
+function expectFreshIndex(target: Job, condition: string) {
+  const refresh = step(target, 'Refresh apt index');
+  expect(refresh.if).toBe(condition);
+  expect(refresh.run).toBe('sudo apt-get update');
+  const apt = target.steps.findIndex((s) => s.name === 'Install Linux packages (cached)');
+  expect(target.steps.indexOf(refresh)).toBeLessThan(apt);
+}
+
+/** pkg-config must find WebKitGTK and GLib after the cache step and before any Rust step. */
+function expectLibraryCheck(target: Job, condition: string) {
+  const check = step(target, 'Check system libraries');
+  expect(check.if).toBe(condition);
+  for (const lib of ['webkit2gtk-4.1', 'gtk+-3.0', 'glib-2.0', 'gobject-2.0']) {
+    expect(check.run).toContain(lib);
+  }
+  const at = target.steps.indexOf(check);
+  expect(at).toBeGreaterThan(
+    target.steps.findIndex((s) => s.name === 'Install Linux packages (cached)'),
+  );
+  const firstRust = target.steps.findIndex((s) => s.uses?.startsWith('Swatinem/rust-cache@'));
+  expect(at).toBeLessThan(firstRust);
+}
+
 const WEBKIT =
   'libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev';
 
@@ -326,6 +363,25 @@ describe('ci.yml system packages', () => {
     expect(apt.if).toBe("steps.needs.outputs.packages != ''");
     expect(apt.with).toMatchObject({ packages: '${{ steps.needs.outputs.packages }}' });
     for (const { run } of check.steps) expect(run ?? '').not.toMatch(/apt-get install/);
+  });
+
+  // cache-apt-pkgs-action reports success when apt fails and then saves an empty cache. The key
+  // follows the runner image (plus a salt to retire such an entry), and the job stays on a
+  // pinned image rather than whatever ubuntu-latest points to.
+  it('keys the apt cache by runner image', () => {
+    expectImageKeyedCache(check, 'Install Linux packages (cached)');
+  });
+
+  it('runs on a pinned ubuntu-24.04 image', () => {
+    expect(check['runs-on']).toBe('ubuntu-24.04');
+  });
+
+  it('checks the WebKitGTK libraries before Rust needs them', () => {
+    expectLibraryCheck(check, "steps.needs.outputs.rust == 'true'");
+  });
+
+  it('refreshes the apt index before resolving package versions', () => {
+    expectFreshIndex(check, "steps.needs.outputs.packages != ''");
   });
 
   it('skips Rust, Chromium and the display when the gates do not need them', () => {
@@ -414,7 +470,7 @@ describe('desktop.yml', () => {
 
   it('runs each entry on its runner with its Tauri bundles', () => {
     expect(matrix('true', 'true').include).toEqual([
-      { name: 'linux', runner: 'ubuntu-latest', 'tauri-bundles': 'appimage,deb' },
+      { name: 'linux', runner: 'ubuntu-24.04', 'tauri-bundles': 'appimage,deb' },
       { name: 'macos', runner: 'macos-15', 'tauri-bundles': 'dmg' },
       { name: 'windows', runner: 'windows-latest', 'tauri-bundles': 'nsis' },
     ]);
@@ -449,6 +505,12 @@ describe('desktop.yml', () => {
     const apt = step(build, 'Install Linux packages (cached)');
     expect(apt.uses).toMatch(/^awalsh128\/cache-apt-pkgs-action@[0-9a-f]{40}$/);
     expect(apt.if).toBe("runner.os == 'Linux'");
+  });
+
+  it('keys the apt cache by runner image and checks the libraries before Tauri builds', () => {
+    expectImageKeyedCache(build, 'Install Linux packages (cached)');
+    expectLibraryCheck(build, "runner.os == 'Linux'");
+    expectFreshIndex(build, "runner.os == 'Linux'");
   });
 
   it('uploads every installer and fails when one is missing', () => {
@@ -517,16 +579,17 @@ describe('release.yml', () => {
       expect(options ?? {}).not.toHaveProperty('cache');
   });
 
-  // npm rejects provenance from a private repository, after Nx has already tagged. To turn it
-  // on once the repository is public, add `id-token: write` and NPM_CONFIG_PROVENANCE together.
-  it('asks for no OIDC token and no provenance while the repository is private', () => {
-    expect(release.permissions).toEqual({ contents: 'write' });
+  // The repository is public, so packages are published with npm provenance (signed build
+  // attestation through OIDC). Both settings are needed together: without `id-token: write`
+  // npm cannot mint the attestation and the publish fails after Nx has already tagged.
+  it('publishes with npm provenance through an OIDC token', () => {
+    expect(release.permissions).toEqual({ contents: 'write', 'id-token': 'write' });
     expect(nxRelease.env).toEqual({
       SPECIFIER: '${{ inputs.specifier }}',
       GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
       NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}',
+      NPM_CONFIG_PROVENANCE: 'true',
     });
-    expect(read('release.yml')).not.toMatch(/^\s*NPM_CONFIG_PROVENANCE:/m);
   });
 
   // build's output is what gets published, so it is pinned like the jobs that write.
@@ -628,4 +691,85 @@ describe('nx release', () => {
       );
     },
   );
+});
+
+describe('native.yml', () => {
+  const ios = job(load('native.yml'), 'ios');
+  const versions = step(ios, 'Xcode and Swift versions');
+
+  /** Runs the version check with stand-ins for xcodebuild and xcrun that report `swift`. */
+  function checkSwift(swift: string) {
+    const root = mkdtempSync(join(tmpdir(), 'xcode-'));
+    try {
+      writeFileSync(join(root, 'xcodebuild'), '#!/bin/sh\necho "Xcode 99.0"\n', { mode: 0o755 });
+      writeFileSync(
+        join(root, 'xcrun'),
+        `#!/bin/sh\necho "swift-driver version: 1.0 Apple Swift version ${swift} (swiftlang-${swift})"\n`,
+        { mode: 0o755 },
+      );
+      return spawnSync('bash', ['-eo', 'pipefail', '-c', versions.run ?? 'exit 99'], {
+        env: { PATH: `${root}:${process.env.PATH ?? ''}` },
+        encoding: 'utf8',
+      }).status;
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  // Expo SDK 58's ExpoModulesJSI declares swift-tools-version 6.2. On macos-15 (Xcode 16.4,
+  // Swift 6.1) SwiftPM refused it and the simulator build failed (run 51139290773).
+  it('waits through a launcher ANR dialog in the Android flow', () => {
+    const flow = readFileSync(
+      new URL('../../../apps/mobile/expo/.maestro/device-lab.yaml', import.meta.url),
+      'utf8',
+    );
+    const launch = flow.indexOf('- launchApp:');
+    const wait = flow.search(/visible: ['"]\.\*isn\.t responding['"]/);
+    expect(wait).toBeGreaterThan(launch);
+    expect(wait).toBeLessThan(flow.indexOf('One interface'));
+    expect(flow.slice(wait, flow.indexOf('One interface'))).toContain("tapOn: 'Wait'");
+  });
+
+  it('builds iOS on macos-26, whose Xcode ships Swift 6.2', () => {
+    expect(ios['runs-on']).toBe('macos-26');
+  });
+
+  // Without access to /dev/kvm the emulator action fell back to `-accel off`, which the emulator
+  // refuses ("Software CPU emulation is not supported"); the Maestro step then timed out
+  // (run 51146067793).
+  it('opens /dev/kvm before booting the Android emulator', () => {
+    const android = job(load('native.yml'), 'android');
+    const kvm = step(android, 'Enable KVM for the emulator');
+    expect(kvm.if).toBe('inputs.e2e');
+    expect(kvm.run).toContain('/dev/kvm');
+    expect(kvm.run).toContain('udevadm trigger --name-match=kvm');
+    const emulator = android.steps.findIndex((s) =>
+      s.uses?.startsWith('reactivecircus/android-emulator-runner@'),
+    );
+    expect(android.steps.indexOf(kvm)).toBeLessThan(emulator);
+    expect(android.steps[emulator]?.with).toMatchObject({ 'disable-linux-hw-accel': false });
+  });
+
+  // A system "Pixel Launcher isn't responding" dialog covered the app on a 2-core emulator, and
+  // again with hide_error_dialogs set, so the launcher gets time to settle on the home screen.
+  it('gives the emulator the runner cores and lets the launcher settle first', () => {
+    const android = job(load('native.yml'), 'android');
+    const emulator = android.steps.find((s) =>
+      s.uses?.startsWith('reactivecircus/android-emulator-runner@'),
+    );
+    expect(emulator?.with).toMatchObject({ cores: 4, 'ram-size': '4096M' });
+    const script = String(emulator?.with?.script).trim().split('\n');
+    expect(script.slice(0, 2)).toEqual(['adb shell input keyevent KEYCODE_HOME', 'sleep 60']);
+    expect(script.at(-1)).toContain('nx run mobile:e2e-android');
+  });
+
+  it('checks the Swift version before building', () => {
+    const build = ios.steps.findIndex((s) => s.name === 'Build for the simulator');
+    expect(ios.steps.indexOf(versions)).toBeLessThan(build);
+    expect(checkSwift('6.1')).not.toBe(0);
+    expect(checkSwift('6.1.2')).not.toBe(0);
+    expect(checkSwift('6.2')).toBe(0);
+    expect(checkSwift('6.3.1')).toBe(0);
+    expect(checkSwift('7.0')).toBe(0);
+  });
 });

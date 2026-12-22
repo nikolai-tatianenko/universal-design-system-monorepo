@@ -103,7 +103,7 @@ See [`eslint.config.mjs`](./eslint.config.mjs).
 | Browser / Next.js / extension | WebCrypto                                                             |
 | Expo Go / tests               | TypeScript fallback                                                   |
 
-![Tauri desktop app: the hash computed by the Rust command](docs/screenshots/tauri-desktop.png)
+![Tauri desktop app on Linux: the new home page, Tauri lit in the runtime strip, and the device lab hash computed by the Rust command](docs/screenshots/tauri-desktop.png)
 
 ### Storybook Canvas board
 
@@ -224,6 +224,11 @@ pnpm graph           # interactive project graph
 - [0004 NativeWind v5 + Tailwind v4, lightningcss pin](docs/adr/0004-nativewind-v5.md)
 - [0005 Utilities beat react-native-web resets in any order](docs/adr/0005-web-cascade.md)
 - [0006 One capability API, a native implementation per runtime](docs/adr/0006-platform-bridge.md)
+- [0007 Delay registry packages for seven days](docs/adr/0007-package-age.md)
+- [0008 Ink terminal dashboard with its own mouse input](docs/adr/0008-terminal-dashboard.md)
+- [0009 Native runtime layout contracts](docs/adr/0009-native-runtime-layout.md)
+
+Write-up: **[One design system for nine platforms: what broke and how it was fixed](docs/writeup.md)**.
 
 ## Development milestones
 
@@ -240,7 +245,7 @@ pnpm graph           # interactive project graph
 | Electron, browser extension                                          | Done, E2E (real Electron binary, unpacked extension); minified renderer; unsigned DMG built and run on macOS                                                                        |
 | Tauri v2                                                             | Done; Rust tests; binary built and run on Linux; unsigned DMG built on macOS                                                                                                        |
 | Expo iOS/Android JS bundles (Hermes) with compiled NativeWind styles | Done, verified by export                                                                                                                                                            |
-| C++ TurboModule, Expo Module (Swift/Kotlin), native gradient view    | Verified Release runtime on Android/iOS: C++ hash, Hermes, gradient, both themes; manual native CI                                                                                  |
+| C++ TurboModule, Expo Module (Swift/Kotlin), native gradient view    | Verified Release runtime on Android/iOS: C++ hash, Hermes, gradient, both themes; manual native CI builds both and runs the Android Maestro flow on an emulator                     |
 | Publishing to npm                                                    | Configured (`nx release`, `@universal-ds/ui` builds to `dist/`); dry run verified; a real release needs `NPM_TOKEN` in a main-only `release` environment (see docs/remote-cache.md) |
 
 Native runtime captures and reproduction commands: [screenshots](docs/screenshots/README.md),

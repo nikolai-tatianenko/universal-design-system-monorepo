@@ -83,16 +83,35 @@ jobs:
           printf '%s  %s\n' '5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a' "$RUNNER_TEMP/maestro.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/universal-ds-maestro"
           echo "$RUNNER_TEMP/universal-ds-maestro/maestro/bin" >> "$GITHUB_PATH"
+      # GitHub's Linux runners have KVM, but /dev/kvm is not open to the runner user. Without it
+      # the emulator action falls back to `-accel off`, which the emulator refuses.
+      - name: Enable KVM for the emulator
+        if: inputs.e2e
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
       - name: Maestro runtime proof (Android)
         if: inputs.e2e
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
+          disable-linux-hw-accel: false
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: MOBILE_E2E_SKIP_BUILD=1 pnpm exec nx run mobile:e2e-android --output-style=static
+          # The runner has 4 vCPUs; the action's default of 2 cores left the launcher starved, and
+          # its "isn't responding" dialog covered the app (runs 51159036638, 51162428165). The
+          # launcher also gets a minute on the home screen to finish its first-boot work; the flow
+          # taps "Wait" if the dialog still appears.
+          cores: 4
+          ram-size: 4096M
+          script: |
+            adb shell input keyevent KEYCODE_HOME
+            sleep 60
+            MOBILE_E2E_SKIP_BUILD=1 pnpm exec nx run mobile:e2e-android --output-style=static
       - name: Upload Android runtime evidence
         if: always() && inputs.e2e
         uses: actions/upload-artifact@v4
@@ -107,7 +126,9 @@ jobs:
   ios:
     name: iOS (Xcode, C++ + Swift)
     if: inputs.ios
-    runs-on: macos-15
+    # Expo SDK 58 needs Swift 6.2 (Xcode 26+). macos-15 defaults to Xcode 16.4 / Swift 6.1, where
+    # SwiftPM refused ExpoModulesJSI ("Swift tools version 6.2.0 but the installed version is 6.1.0").
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -116,6 +137,15 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - name: Xcode and Swift versions
+        run: |
+          xcodebuild -version
+          swift="$(xcrun swift --version 2>&1 | sed -nE 's/.*Swift version ([0-9]+(\.[0-9]+)+).*/\1/p' | head -n 1)"
+          echo "Swift $swift"
+          if ! awk -v v="$swift" 'BEGIN { split(v, p, "."); exit !(p[1] > 6 || (p[1] == 6 && p[2] >= 2)) }'; then
+            echo "::error::Expo SDK 58 needs Swift 6.2+ (Xcode 26+); this runner has Swift ${swift:-unknown}."
+            exit 1
+          fi
       - run: pnpm install --frozen-lockfile
       # Enforce Swift style before compiling the simulator app.
       - name: Swift lint (swift-format, bundled with Xcode)

@@ -91,7 +91,25 @@ const screenshots = join(
 );
 mkdirSync(report, { recursive: true });
 mkdirSync(screenshots, { recursive: true });
-run('maestro', [
+/** Text and ids of the visible screen, so a failed CI run says what Maestro saw. */
+function printScreen() {
+  try {
+    const tree = JSON.parse(capture('maestro', ['--device', device, 'hierarchy']));
+    const seen = [];
+    const walk = (node) => {
+      const { text, accessibilityText, 'resource-id': id } = node?.attributes ?? {};
+      const label = [text, accessibilityText].filter(Boolean).join(' | ');
+      if (label || id) seen.push(`${id ? `#${id} ` : ''}${label}`);
+      for (const child of node?.children ?? []) walk(child);
+    };
+    walk(tree);
+    console.error(`Maestro failed. Visible elements (${seen.length}):\n${seen.join('\n')}`);
+  } catch (error) {
+    console.error(`Maestro failed; the screen hierarchy could not be read: ${String(error)}`);
+  }
+}
+
+runFlow([
   '--device',
   device,
   'test',
@@ -105,6 +123,15 @@ run('maestro', [
   join(report, 'debug'),
   join(app, '.maestro/device-lab.yaml'),
 ]);
+
+function runFlow(parameters) {
+  try {
+    run('maestro', parameters);
+  } catch (error) {
+    printScreen();
+    throw error;
+  }
+}
 
 const runDirectory = readdirSync(report)
   .filter((name) => /^\d{4}-\d{2}-\d{2}_/.test(name))

@@ -92,10 +92,13 @@ an item is done only when it has been **run and verified**, not when it merely c
     throwaway Vite 8 + react-native-web app outside the repo (pnpm, isolated linker), render a
     `Button` in Chromium (Playwright): background equals the `--uds-primary` token, a click updates
     state, no console errors. `pnpm release:dry` still exits 0.
-  - Not verified: the published package under Metro (iOS/Android) or webpack/Next.js. Webpack
-    treats `.js` in a `"type": "module"` package as fully specified, so the extensionless variant
-    imports (`./color-scheme`) need `resolve.fullySpecified: false` there (Next.js and Rsbuild set
-    it for some rules; untested). `tokens` and `tailwind-config` still ship without a README.
+  - Verified 2026-12-22: the packed tarballs in fresh Next.js 16.4 apps (Turbopack and
+    `next build --webpack`, with and without `transpilePackages` for the package) and a fresh
+    Rsbuild 2.3 app. Each built, and in Chromium the button took the `--uds-primary` colour, a
+    press updated state, and there were no console errors. No `resolve.fullySpecified` change was
+    needed. The setups are in the package README; `tokens` and `tailwind-config` now have READMEs.
+  - Not verified: the published package under Metro (iOS/Android); the apps in this repo consume
+    the source instead.
 - [x] **Toast.** `toast()` / `toast.success()` / `toast.danger()` / `toast.dismiss()` + `<Toaster />`
       (`packages/ui/src/components/toast`). Variants default/success/danger; auto-dismiss (5 s)
       that pauses on hover, press and focus; the Toaster is a `role="status"` `aria-live="polite"`
@@ -161,9 +164,9 @@ an item is done only when it has been **run and verified**, not when it merely c
     publish dry run) exit 0. The first release resolves to `0.1.1` from conventional commits; pass
     the specifier `0.1.0` to publish the current versions instead.
 - [x] **Harden releases before the first real one.**
-  - `NPM_CONFIG_PROVENANCE` and `id-token: write` are gone while the repository is private (npm
-    rejects provenance from a private repository, after Nx has pushed the tags). `release.yml`
-    says how to turn both back on together once it is public.
+  - `NPM_CONFIG_PROVENANCE` and `id-token: write` were removed while the repository was private
+    (npm rejects provenance from a private repository, after Nx has pushed the tags); both are
+    back on since it went public.
   - A real release is two jobs: `build` (read-only, no secrets; the only job that runs dependency
     install scripts; uploads `tokens` / `ui` `dist/`) and `release` (`contents: write` +
     `NPM_TOKEN`; `pnpm install --ignore-scripts`, downloads `dist/`, runs `nx release`). `nx.json`
@@ -176,27 +179,36 @@ an item is done only when it has been **run and verified**, not when it merely c
     reports nothing.
   - Verified locally: in a fresh clone installed with `--ignore-scripts` and the `dist/` of the
     build job copied in, `nx release --dry-run --yes` exits 0 and runs no build.
-  - Not verified: a real run on GitHub (artifact upload/download, tag push, `npm publish`); it
-    needs the `release` environment with `NPM_TOKEN`. Nx still pushes tags before it publishes, so
+  - Dry run verified on GitHub 2026-12-22 (run 51139297479). Not verified: a real run (artifact
+    upload/download, tag push, `npm publish`); it needs the `release` environment with
+    `NPM_TOKEN`. Nx still pushes tags before it publishes, so
     a failed publish leaves tags to delete by hand.
-- [ ] **Faster manual CI.** Cache apt packages, and skip WebKitGTK/Rust when the selected gates
+- [x] **Faster manual CI.** Cache apt packages, and skip WebKitGTK/Rust when the selected gates
       don't need them.
-  - _Done when:_ a cached run spends under 2 minutes installing system packages.
-  - _Implemented, not verified on GitHub:_ a "Choose system packages" step maps the selected gates to
-    what they use (WebKitGTK + Rust cache for `lint-native`/`tests`, clang-format for `format`, Xvfb
-    and Chromium for `e2e`) and refuses unknown gates; apt packages come from
-    `awalsh128/cache-apt-pkgs-action` v1.6.3 pinned by commit. The selection script is unit-tested
-    for every gate (`workflows.test.ts`) and actionlint 1.7.12 passes. Left: dispatch `ci.yml`
-    twice (agents may not dispatch workflows) and read the install-step timings of the second run.
-- [ ] **Desktop installers (unsigned).** A manual `desktop.yml` with an OS matrix: Electron
+  - A "Choose system packages" step maps the selected gates to what they use (WebKitGTK + Rust
+    cache for `lint-native`/`tests`, clang-format for `format`, Xvfb and Chromium for `e2e`) and
+    refuses unknown gates; apt packages come from `awalsh128/cache-apt-pkgs-action` pinned by
+    commit, keyed by runner image.
+  - Verified 2026-12-22, all gates, QualityGate **PASS 9/9** both times. First run (51008531983,
+    no cache): apt index refresh 6 s, system packages 49 s. Second run (51010188622, cache hit):
+    refresh 5 s, **215 packages restored in 5 s**, gates 171 s instead of 328 s (Nx cache). The
+    QualityGate report is now also printed in the job log.
+  - Found on the way: the image's apt index goes stale, so the cache action resolved versions the
+    mirror had already replaced (404), still reported success and saved an **empty** cache. Fixed
+    by `sudo apt-get update` first and a `Check system libraries` step that fails early; the cache
+    key carries an `aptN` salt to retire a bad entry. The check job is pinned to `ubuntu-24.04`.
+- [x] **Desktop installers (unsigned).** A manual `desktop.yml` with an OS matrix: Electron
       AppImage/DMG/NSIS and Tauri bundles, uploaded as artifacts.
   - _Decision needed for signing:_ Apple / Windows certificates as secrets.
-  - _Implemented:_ `.github/workflows/desktop.yml` (Linux always; macOS and Windows via boolean
-    inputs; `contents: read`, no secrets, no signing) runs `nx run desktop-electron:dist` and
-    `nx run desktop-tauri:app:build -- --bundles <list>`. Verified locally on macOS arm64: the
-    Electron DMG (app launches and hashes over IPC) and the Tauri DMG build with the exact CI
-    commands, both only ad-hoc signed. Left: dispatch the workflow (agents may not) to verify the
-    Linux AppImage/deb and the Windows NSIS builds and the artifact uploads.
+  - `.github/workflows/desktop.yml` (Linux always; macOS and Windows via boolean inputs;
+    `contents: read`, no secrets, no signing) runs `nx run desktop-electron:dist` and
+    `nx run desktop-tauri:app:build -- --bundles <list>`.
+  - Verified on GitHub 2026-12-22: macOS and Windows (run 51002350690: `electron-macos`,
+    `electron-windows`, `tauri-macos`, `tauri-windows`) and Linux (run 51008538755:
+    `electron-linux` 119 MB, `tauri-linux` 78 MB AppImage + deb).
+  - Found on the way: electron-builder derived the Linux binary name from the npm package name
+    (`@universal-dsdesktop-electron`), which the AppImage target rejects. Fixed with
+    `executableName: universal-ds`; the rebuilt AppImage launches under Xvfb.
 - [x] **Live demos: web app and Storybook.** `pages.yml` (manual) builds both read-only and
       deploys them to GitHub Pages from the default branch through the `github-pages` environment:
       the Vite web app at <https://nikolai-tatianenko.github.io/universal-design-system-monorepo/>,
@@ -209,17 +221,34 @@ an item is done only when it has been **run and verified**, not when it merely c
   - [ ] Galaxy Tab S7 (Android tablet): rerun `device-lab.yaml` once it is connected again; the
         theme assertions now match by id.
   - [ ] Upgrade the local Maestro from 2.0.2 to 2.11.0 (the version CI and
-        `apps/mobile/expo/scripts/maestro.mjs` expect), then rerun both phone flows.
+        `apps/mobile/expo/scripts/maestro.mjs` expect), then rerun the iOS phone flow locally.
+        Android already passes on CI with 2.11.0 (below).
+- [x] **Native builds and Android E2E on GitHub with the current code** (2026-12-22). The last
+      native run had been on 2026-11-19, before the rename and the Nx build targets.
+  - iOS Release simulator build on `macos-26` (Xcode 26.6, Swift 6.3.3), run 51140819099,
+    `ios-Release-simulator-app` 19 MB. `macos-15` failed: its Xcode 16.4 / Swift 6.1 cannot
+    build Expo SDK 58's `ExpoModulesJSI` (Swift tools 6.2); a version check now fails early.
+  - Android Release APK, Kotlin lint and C++ tests, then the full `device-lab.yaml` Maestro
+    2.11.0 flow on an API 35 emulator: **passed** (run 51166267831, 2 min 33 s, all 9
+    screenshots). Fixes on the way, each from a screen dump the runner now prints on failure:
+    - `/dev/kvm` opened by a udev rule; without it the emulator refused to start (`-accel off`).
+    - The flow scrolls to the hash text itself; on a Pixel 6 screen the result container was
+      visible while the badge and hash were still under the fold. The gallery scroll is slower.
+    - 4 cores / 4 GB for the emulator, a minute for the launcher to settle, and the flow taps
+      "Wait" on a launcher "isn't responding" dialog (it covered the app twice).
 - [x] **Make the repository public** (portfolio), 2026-11-29, after a full-history secret scan.
-  - [ ] Turn npm provenance (`NPM_CONFIG_PROVENANCE` + `id-token: write`) back on in
-        `release.yml` before the first real release, as its comment describes.
+  - [x] npm provenance back on in `release.yml` (`id-token: write` + `NPM_CONFIG_PROVENANCE`),
+        enforced by `workflows.test.ts`.
 - [x] **README showcase** (2026-12-01). `docs/screenshots/every-device.gif` and `every-device.png`:
       the new home page on an iPhone 18 Pro simulator (iOS 27.2), a Pixel 7 Pro emulator
       (API 33), the browser, the extension popup and Electron, captured from Release and
       production builds and scrolled together through the hero, the device lab after Hash and
       the components.
-  - [ ] Tauri is missing from it: capturing its window needs Screen Recording permission for the
-        terminal. `tauri-desktop.png` is still the earlier Linux capture of the old screen.
+  - [ ] Tauri is missing from the GIF: adding a frame in step with the others needs the macOS
+        capture setup (Screen Recording permission for the terminal).
+  - [x] `tauri-desktop.png` recaptured 2026-12-22 on Linux (Xvfb): the new home page with Tauri
+        lit, and the device-lab hash from the Rust command, the same SHA-256 as on iOS and
+        Android. The OS row now shows the version.
 - [x] **Renamed to universal-ds** (2026-12-01): `@universal-ds/*` packages, `--uds-*` CSS
       variables, `Uds*` native classes, `dev.universalds.*` bundle ids. Publishing needs the npm
       scope `@universal-ds`.
@@ -231,8 +260,9 @@ an item is done only when it has been **run and verified**, not when it merely c
       (every target of the projects tagged `platform:<group>`); `pnpm gate` still runs every
       group together. `tools/workspace-tools/src/layout.test.ts` (part of the `tests` gate) keeps
       folders, tags, workspace globs and the group scripts in sync.
-- [ ] **Write-up.** "One design system for 9 platforms: what broke and how it was fixed", based on
-      ADRs 0001–0006.
+- [x] **Write-up.** [`docs/writeup.md`](docs/writeup.md): "One design system for nine platforms:
+      what broke and how it was fixed", from real incidents and ADRs 0001–0009; linked from the
+      README.
 
 ## Open decisions (owner: you)
 

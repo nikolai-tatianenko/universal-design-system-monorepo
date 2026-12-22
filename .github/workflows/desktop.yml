@@ -43,7 +43,7 @@ jobs:
           MACOS: ${{ inputs.macos }}
           WINDOWS: ${{ inputs.windows }}
         run: |
-          entries='{"name":"linux","runner":"ubuntu-latest","tauri-bundles":"appimage,deb"}'
+          entries='{"name":"linux","runner":"ubuntu-24.04","tauri-bundles":"appimage,deb"}'
           if [ "$MACOS" = true ]; then
             entries="$entries,"'{"name":"macos","runner":"macos-15","tauri-bundles":"dmg"}'
           fi
@@ -76,13 +76,37 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
+      # The apt cache is per runner image. cache-apt-pkgs-action reports success when apt fails
+      # and then saves an EMPTY cache ("Caching 0 installed packages"). If "Check system
+      # libraries" fails after a transient apt error, bump the trailing aptN to retire that entry.
+      - name: Runner image
+        id: image
+        if: runner.os == 'Linux'
+        run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}-apt1" >> "$GITHUB_OUTPUT"
+
+      # The image's apt index goes stale: the cache action resolves versions from it, and the
+      # mirror had already replaced them (404 for GStreamer, gdk-pixbuf, util-linux, ...).
+      - name: Refresh apt index
+        if: runner.os == 'Linux'
+        run: sudo apt-get update
+
       # WebKitGTK and friends for the Tauri crate (macOS and Windows ship their webviews).
       - name: Install Linux packages (cached)
         if: runner.os == 'Linux'
         uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
         with:
           packages: libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev
-          version: '1'
+          version: ${{ steps.image.outputs.id }}
+
+      # Fail here, with a clear message, instead of deep inside a Rust build script.
+      - name: Check system libraries
+        if: runner.os == 'Linux'
+        run: |
+          if ! pkg-config --exists webkit2gtk-4.1 gtk+-3.0 glib-2.0 gobject-2.0 libsoup-3.0 javascriptcoregtk-4.1; then
+            pkg-config --print-errors --exists webkit2gtk-4.1 gtk+-3.0 glib-2.0 gobject-2.0 libsoup-3.0 javascriptcoregtk-4.1 || true
+            echo "::error::WebKitGTK/GLib development files are missing after the apt cache step."
+            exit 1
+          fi
 
       - uses: Swatinem/rust-cache@v2
         with:
