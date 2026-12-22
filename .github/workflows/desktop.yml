@@ -77,13 +77,18 @@ jobs:
           cache: pnpm
 
       # The apt cache is per runner image. cache-apt-pkgs-action reports success when apt fails
-      # and then saves an EMPTY cache (seen on ubuntu-26.04: "Caching 0 installed packages").
-      # Linux runs on ubuntu-24.04 (26.04's mirror 404s WebKitGTK's GStreamer deps). If
-      # "Check system libraries" fails after a transient apt error, bump the trailing aptN.
+      # and then saves an EMPTY cache ("Caching 0 installed packages"). If "Check system
+      # libraries" fails after a transient apt error, bump the trailing aptN to retire that entry.
       - name: Runner image
         id: image
         if: runner.os == 'Linux'
         run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}-apt1" >> "$GITHUB_OUTPUT"
+
+      # The image's apt index goes stale: the cache action resolves versions from it, and the
+      # mirror had already replaced them (404 for GStreamer, gdk-pixbuf, util-linux, ...).
+      - name: Refresh apt index
+        if: runner.os == 'Linux'
+        run: sudo apt-get update
 
       # WebKitGTK and friends for the Tauri crate (macOS and Windows ship their webviews).
       - name: Install Linux packages (cached)

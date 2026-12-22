@@ -291,6 +291,18 @@ function expectImageKeyedCache(target: Job, name: string) {
   expect(target.steps.indexOf(image)).toBeLessThan(target.steps.indexOf(apt));
 }
 
+/**
+ * The runner image's apt index goes stale: the cache action resolved versions from it and the
+ * mirror returned 404 for them (seen on ubuntu-24.04 and 26.04). The index is refreshed first.
+ */
+function expectFreshIndex(target: Job, condition: string) {
+  const refresh = step(target, 'Refresh apt index');
+  expect(refresh.if).toBe(condition);
+  expect(refresh.run).toBe('sudo apt-get update');
+  const apt = target.steps.findIndex((s) => s.name === 'Install Linux packages (cached)');
+  expect(target.steps.indexOf(refresh)).toBeLessThan(apt);
+}
+
 /** pkg-config must find WebKitGTK and GLib after the cache step and before any Rust step. */
 function expectLibraryCheck(target: Job, condition: string) {
   const check = step(target, 'Check system libraries');
@@ -353,19 +365,23 @@ describe('ci.yml system packages', () => {
     for (const { run } of check.steps) expect(run ?? '').not.toMatch(/apt-get install/);
   });
 
-  // cache-apt-pkgs-action reports success when apt fails and then saves an empty cache (seen on
-  // ubuntu-26.04, whose mirror returned 404 for WebKitGTK's GStreamer dependencies). The key
-  // follows the runner image, and the WebKitGTK jobs stay on ubuntu-24.04.
+  // cache-apt-pkgs-action reports success when apt fails and then saves an empty cache. The key
+  // follows the runner image (plus a salt to retire such an entry), and the job stays on a
+  // pinned image rather than whatever ubuntu-latest points to.
   it('keys the apt cache by runner image', () => {
     expectImageKeyedCache(check, 'Install Linux packages (cached)');
   });
 
-  it('runs on ubuntu-24.04, where WebKitGTK installs', () => {
+  it('runs on a pinned ubuntu-24.04 image', () => {
     expect(check['runs-on']).toBe('ubuntu-24.04');
   });
 
   it('checks the WebKitGTK libraries before Rust needs them', () => {
     expectLibraryCheck(check, "steps.needs.outputs.rust == 'true'");
+  });
+
+  it('refreshes the apt index before resolving package versions', () => {
+    expectFreshIndex(check, "steps.needs.outputs.packages != ''");
   });
 
   it('skips Rust, Chromium and the display when the gates do not need them', () => {
@@ -494,6 +510,7 @@ describe('desktop.yml', () => {
   it('keys the apt cache by runner image and checks the libraries before Tauri builds', () => {
     expectImageKeyedCache(build, 'Install Linux packages (cached)');
     expectLibraryCheck(build, "runner.os == 'Linux'");
+    expectFreshIndex(build, "runner.os == 'Linux'");
   });
 
   it('uploads every installer and fails when one is missing', () => {
