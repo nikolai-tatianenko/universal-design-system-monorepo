@@ -38,15 +38,27 @@ it('does not force colour, which makes Node warn next to NO_COLOR', () => {
   expect(env.NO_COLOR).toBeUndefined();
 });
 
+// Some containers have no IPv6 at all: listening on ::1 fails with EAFNOSUPPORT instead of
+// binding. The ::1 case then cannot run and is reported as skipped; everywhere IPv6 exists
+// (developer machines, GitHub runners) it runs.
+const hasIPv6Loopback = await new Promise<boolean>((resolve) => {
+  const probe = createServer();
+  probe.once('error', () => resolve(false));
+  probe.listen(0, '::1', () => probe.close(() => resolve(true)));
+});
+
+async function expectSeen(host: string) {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, host, resolve));
+  const { port } = server.address() as AddressInfo;
+  expect(await isPortBusy(port)).toBe(true);
+  await new Promise((resolve) => server.close(resolve));
+  expect(await isPortBusy(port)).toBe(false);
+}
+
 describe('isPortBusy', () => {
-  it.each(['127.0.0.1', '::1'])('sees a server on %s', async (host) => {
-    const server = createServer();
-    await new Promise<void>((resolve) => server.listen(0, host, resolve));
-    const { port } = server.address() as AddressInfo;
-    expect(await isPortBusy(port)).toBe(true);
-    await new Promise((resolve) => server.close(resolve));
-    expect(await isPortBusy(port)).toBe(false);
-  });
+  it('sees a server on 127.0.0.1', () => expectSeen('127.0.0.1'));
+  it.skipIf(!hasIPv6Loopback)('sees a server on ::1', () => expectSeen('::1'));
 });
 
 describe('hasRequirement', () => {
