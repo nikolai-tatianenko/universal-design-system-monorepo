@@ -722,6 +722,22 @@ describe('native.yml', () => {
     expect(ios['runs-on']).toBe('macos-26');
   });
 
+  // Without access to /dev/kvm the emulator action fell back to `-accel off`, which the emulator
+  // refuses ("Software CPU emulation is not supported"); the Maestro step then timed out
+  // (run 51146067793).
+  it('opens /dev/kvm before booting the Android emulator', () => {
+    const android = job(load('native.yml'), 'android');
+    const kvm = step(android, 'Enable KVM for the emulator');
+    expect(kvm.if).toBe('inputs.e2e');
+    expect(kvm.run).toContain('/dev/kvm');
+    expect(kvm.run).toContain('udevadm trigger --name-match=kvm');
+    const emulator = android.steps.findIndex((s) =>
+      s.uses?.startsWith('reactivecircus/android-emulator-runner@'),
+    );
+    expect(android.steps.indexOf(kvm)).toBeLessThan(emulator);
+    expect(android.steps[emulator]?.with).toMatchObject({ 'disable-linux-hw-accel': false });
+  });
+
   it('checks the Swift version before building', () => {
     const build = ios.steps.findIndex((s) => s.name === 'Build for the simulator');
     expect(ios.steps.indexOf(versions)).toBeLessThan(build);
