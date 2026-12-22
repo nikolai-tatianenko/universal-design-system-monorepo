@@ -692,3 +692,43 @@ describe('nx release', () => {
     },
   );
 });
+
+describe('native.yml', () => {
+  const ios = job(load('native.yml'), 'ios');
+  const versions = step(ios, 'Xcode and Swift versions');
+
+  /** Runs the version check with stand-ins for xcodebuild and xcrun that report `swift`. */
+  function checkSwift(swift: string) {
+    const root = mkdtempSync(join(tmpdir(), 'xcode-'));
+    try {
+      writeFileSync(join(root, 'xcodebuild'), '#!/bin/sh\necho "Xcode 99.0"\n', { mode: 0o755 });
+      writeFileSync(
+        join(root, 'xcrun'),
+        `#!/bin/sh\necho "swift-driver version: 1.0 Apple Swift version ${swift} (swiftlang-${swift})"\n`,
+        { mode: 0o755 },
+      );
+      return spawnSync('bash', ['-eo', 'pipefail', '-c', versions.run ?? 'exit 99'], {
+        env: { PATH: `${root}:${process.env.PATH ?? ''}` },
+        encoding: 'utf8',
+      }).status;
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  // Expo SDK 58's ExpoModulesJSI declares swift-tools-version 6.2. On macos-15 (Xcode 16.4,
+  // Swift 6.1) SwiftPM refused it and the simulator build failed (run 51139290773).
+  it('builds iOS on macos-26, whose Xcode ships Swift 6.2', () => {
+    expect(ios['runs-on']).toBe('macos-26');
+  });
+
+  it('checks the Swift version before building', () => {
+    const build = ios.steps.findIndex((s) => s.name === 'Build for the simulator');
+    expect(ios.steps.indexOf(versions)).toBeLessThan(build);
+    expect(checkSwift('6.1')).not.toBe(0);
+    expect(checkSwift('6.1.2')).not.toBe(0);
+    expect(checkSwift('6.2')).toBe(0);
+    expect(checkSwift('6.3.1')).toBe(0);
+    expect(checkSwift('7.0')).toBe(0);
+  });
+});

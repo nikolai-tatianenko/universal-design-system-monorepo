@@ -103,7 +103,7 @@ See [`eslint.config.mjs`](./eslint.config.mjs).
 | Browser / Next.js / extension | WebCrypto                                                             |
 | Expo Go / tests               | TypeScript fallback                                                   |
 
-![Tauri desktop app: the hash computed by the Rust command](docs/screenshots/tauri-desktop.png)
+![Tauri desktop app on Linux: the new home page, Tauri lit in the runtime strip, and the device lab hash computed by the Rust command](docs/screenshots/tauri-desktop.png)
 
 ### Storybook Canvas board
 
