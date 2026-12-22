@@ -161,9 +161,9 @@ an item is done only when it has been **run and verified**, not when it merely c
     publish dry run) exit 0. The first release resolves to `0.1.1` from conventional commits; pass
     the specifier `0.1.0` to publish the current versions instead.
 - [x] **Harden releases before the first real one.**
-  - `NPM_CONFIG_PROVENANCE` and `id-token: write` are gone while the repository is private (npm
-    rejects provenance from a private repository, after Nx has pushed the tags). `release.yml`
-    says how to turn both back on together once it is public.
+  - `NPM_CONFIG_PROVENANCE` and `id-token: write` were removed while the repository was private
+    (npm rejects provenance from a private repository, after Nx has pushed the tags); both are
+    back on since it went public.
   - A real release is two jobs: `build` (read-only, no secrets; the only job that runs dependency
     install scripts; uploads `tokens` / `ui` `dist/`) and `release` (`contents: write` +
     `NPM_TOKEN`; `pnpm install --ignore-scripts`, downloads `dist/`, runs `nx release`). `nx.json`
@@ -179,24 +179,31 @@ an item is done only when it has been **run and verified**, not when it merely c
   - Not verified: a real run on GitHub (artifact upload/download, tag push, `npm publish`); it
     needs the `release` environment with `NPM_TOKEN`. Nx still pushes tags before it publishes, so
     a failed publish leaves tags to delete by hand.
-- [ ] **Faster manual CI.** Cache apt packages, and skip WebKitGTK/Rust when the selected gates
+- [x] **Faster manual CI.** Cache apt packages, and skip WebKitGTK/Rust when the selected gates
       don't need them.
-  - _Done when:_ a cached run spends under 2 minutes installing system packages.
-  - _Implemented, not verified on GitHub:_ a "Choose system packages" step maps the selected gates to
-    what they use (WebKitGTK + Rust cache for `lint-native`/`tests`, clang-format for `format`, Xvfb
-    and Chromium for `e2e`) and refuses unknown gates; apt packages come from
-    `awalsh128/cache-apt-pkgs-action` v1.6.3 pinned by commit. The selection script is unit-tested
-    for every gate (`workflows.test.ts`) and actionlint 1.7.12 passes. Left: dispatch `ci.yml`
-    twice (agents may not dispatch workflows) and read the install-step timings of the second run.
-- [ ] **Desktop installers (unsigned).** A manual `desktop.yml` with an OS matrix: Electron
+  - A "Choose system packages" step maps the selected gates to what they use (WebKitGTK + Rust
+    cache for `lint-native`/`tests`, clang-format for `format`, Xvfb and Chromium for `e2e`) and
+    refuses unknown gates; apt packages come from `awalsh128/cache-apt-pkgs-action` pinned by
+    commit, keyed by runner image.
+  - Verified 2026-12-22 (run 51008531983, all gates): apt index refresh 6 s, system packages 49 s
+    _without_ a cache hit, QualityGate **PASS 9/9**. The QualityGate report is now also printed in
+    the job log.
+  - Found on the way: the image's apt index goes stale, so the cache action resolved versions the
+    mirror had already replaced (404), still reported success and saved an **empty** cache. Fixed
+    by `sudo apt-get update` first and a `Check system libraries` step that fails early; the cache
+    key carries an `aptN` salt to retire a bad entry. The check job is pinned to `ubuntu-24.04`.
+- [x] **Desktop installers (unsigned).** A manual `desktop.yml` with an OS matrix: Electron
       AppImage/DMG/NSIS and Tauri bundles, uploaded as artifacts.
   - _Decision needed for signing:_ Apple / Windows certificates as secrets.
-  - _Implemented:_ `.github/workflows/desktop.yml` (Linux always; macOS and Windows via boolean
-    inputs; `contents: read`, no secrets, no signing) runs `nx run desktop-electron:dist` and
-    `nx run desktop-tauri:app:build -- --bundles <list>`. Verified locally on macOS arm64: the
-    Electron DMG (app launches and hashes over IPC) and the Tauri DMG build with the exact CI
-    commands, both only ad-hoc signed. Left: dispatch the workflow (agents may not) to verify the
-    Linux AppImage/deb and the Windows NSIS builds and the artifact uploads.
+  - `.github/workflows/desktop.yml` (Linux always; macOS and Windows via boolean inputs;
+    `contents: read`, no secrets, no signing) runs `nx run desktop-electron:dist` and
+    `nx run desktop-tauri:app:build -- --bundles <list>`.
+  - Verified on GitHub 2026-12-22: macOS and Windows (run 51002350690: `electron-macos`,
+    `electron-windows`, `tauri-macos`, `tauri-windows`) and Linux (run 51008538755:
+    `electron-linux` 119 MB, `tauri-linux` 78 MB AppImage + deb).
+  - Found on the way: electron-builder derived the Linux binary name from the npm package name
+    (`@universal-dsdesktop-electron`), which the AppImage target rejects. Fixed with
+    `executableName: universal-ds`; the rebuilt AppImage launches under Xvfb.
 - [x] **Live demos: web app and Storybook.** `pages.yml` (manual) builds both read-only and
       deploys them to GitHub Pages from the default branch through the `github-pages` environment:
       the Vite web app at <https://nikolai-tatianenko.github.io/universal-design-system-monorepo/>,
@@ -211,8 +218,8 @@ an item is done only when it has been **run and verified**, not when it merely c
   - [ ] Upgrade the local Maestro from 2.0.2 to 2.11.0 (the version CI and
         `apps/mobile/expo/scripts/maestro.mjs` expect), then rerun both phone flows.
 - [x] **Make the repository public** (portfolio), 2026-11-29, after a full-history secret scan.
-  - [ ] Turn npm provenance (`NPM_CONFIG_PROVENANCE` + `id-token: write`) back on in
-        `release.yml` before the first real release, as its comment describes.
+  - [x] npm provenance back on in `release.yml` (`id-token: write` + `NPM_CONFIG_PROVENANCE`),
+        enforced by `workflows.test.ts`.
 - [x] **README showcase** (2026-12-01). `docs/screenshots/every-device.gif` and `every-device.png`:
       the new home page on an iPhone 18 Pro simulator (iOS 27.2), a Pixel 7 Pro emulator
       (API 33), the browser, the extension popup and Electron, captured from Release and
@@ -231,8 +238,9 @@ an item is done only when it has been **run and verified**, not when it merely c
       (every target of the projects tagged `platform:<group>`); `pnpm gate` still runs every
       group together. `tools/workspace-tools/src/layout.test.ts` (part of the `tests` gate) keeps
       folders, tags, workspace globs and the group scripts in sync.
-- [ ] **Write-up.** "One design system for 9 platforms: what broke and how it was fixed", based on
-      ADRs 0001–0006.
+- [x] **Write-up.** [`docs/writeup.md`](docs/writeup.md): "One design system for nine platforms:
+      what broke and how it was fixed", from real incidents and ADRs 0001–0009; linked from the
+      README.
 
 ## Open decisions (owner: you)
 
