@@ -281,6 +281,31 @@ function systemPackages(script: string | undefined, gates: string) {
   }
 }
 
+/** The apt cache version comes from a step that reads the runner image, run before it. */
+function expectImageKeyedCache(target: Job, name: string) {
+  const image = step(target, 'Runner image');
+  expect(image.run).toContain('ImageOS');
+  expect(image.run).toContain('ImageVersion');
+  const apt = step(target, name);
+  expect(apt.with).toMatchObject({ version: '${{ steps.image.outputs.id }}' });
+  expect(target.steps.indexOf(image)).toBeLessThan(target.steps.indexOf(apt));
+}
+
+/** pkg-config must find WebKitGTK and GLib after the cache step and before any Rust step. */
+function expectLibraryCheck(target: Job, condition: string) {
+  const check = step(target, 'Check system libraries');
+  expect(check.if).toBe(condition);
+  for (const lib of ['webkit2gtk-4.1', 'gtk+-3.0', 'glib-2.0', 'gobject-2.0']) {
+    expect(check.run).toContain(lib);
+  }
+  const at = target.steps.indexOf(check);
+  expect(at).toBeGreaterThan(
+    target.steps.findIndex((s) => s.name === 'Install Linux packages (cached)'),
+  );
+  const firstRust = target.steps.findIndex((s) => s.uses?.startsWith('Swatinem/rust-cache@'));
+  expect(at).toBeLessThan(firstRust);
+}
+
 const WEBKIT =
   'libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev';
 
@@ -326,6 +351,17 @@ describe('ci.yml system packages', () => {
     expect(apt.if).toBe("steps.needs.outputs.packages != ''");
     expect(apt.with).toMatchObject({ packages: '${{ steps.needs.outputs.packages }}' });
     for (const { run } of check.steps) expect(run ?? '').not.toMatch(/apt-get install/);
+  });
+
+  // A cache saved on an image that already had a package stores nothing for it; restoring that
+  // entry on a newer image (ubuntu-24.04 → 26.04) restored 0 packages and Rust could not find
+  // glib-2.0. The runner image is part of the cache key, so each image builds its own cache.
+  it('keys the apt cache by runner image', () => {
+    expectImageKeyedCache(check, 'Install Linux packages (cached)');
+  });
+
+  it('checks the WebKitGTK libraries before Rust needs them', () => {
+    expectLibraryCheck(check, "steps.needs.outputs.rust == 'true'");
   });
 
   it('skips Rust, Chromium and the display when the gates do not need them', () => {
@@ -449,6 +485,11 @@ describe('desktop.yml', () => {
     const apt = step(build, 'Install Linux packages (cached)');
     expect(apt.uses).toMatch(/^awalsh128\/cache-apt-pkgs-action@[0-9a-f]{40}$/);
     expect(apt.if).toBe("runner.os == 'Linux'");
+  });
+
+  it('keys the apt cache by runner image and checks the libraries before Tauri builds', () => {
+    expectImageKeyedCache(build, 'Install Linux packages (cached)');
+    expectLibraryCheck(build, "runner.os == 'Linux'");
   });
 
   it('uploads every installer and fails when one is missing', () => {
