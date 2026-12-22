@@ -36,18 +36,23 @@ appId: dev.universalds.mobile
     direction: DOWN
     timeout: 90000
 - tapOn: 'Hash'
+# Scroll to the hash itself, not to the result container: on a short screen the container's id
+# is visible while the badge and hash below it are still under the fold (Pixel 6 on CI).
 - scrollUntilVisible:
-    element:
-      id: '.*hash-result'
+    element: '95606c4ce163de297628bad2015111fd2200cd91b67729ba28fc7b9752b623c3'
     direction: DOWN
+    centerElement: true
     timeout: 90000
 - assertVisible: 'C\+\+ TurboModule \(JSI, sync\)'
 - assertVisible: '95606c4ce163de297628bad2015111fd2200cd91b67729ba28fc7b9752b623c3'
 - takeScreenshot: 'device-lab-light'
+# Slow swipes: a fast fling on a slow emulator can carry the small label past the screen
+# between two checks.
 - scrollUntilVisible:
     element: 'Buttons'
     direction: DOWN
     centerElement: true
+    speed: 20
     timeout: 90000
 - assertVisible: 'Primary'
 - assertVisible: 'Secondary'
@@ -88,18 +93,23 @@ appId: dev.universalds.mobile
       - assertVisible:
           id: 'theme-dark'
           text: 'radio button, checked'
+# Scroll to the hash itself, not to the result container: on a short screen the container's id
+# is visible while the badge and hash below it are still under the fold (Pixel 6 on CI).
 - scrollUntilVisible:
-    element:
-      id: '.*hash-result'
+    element: '95606c4ce163de297628bad2015111fd2200cd91b67729ba28fc7b9752b623c3'
     direction: DOWN
+    centerElement: true
     timeout: 90000
 - assertVisible: 'C\+\+ TurboModule \(JSI, sync\)'
 - assertVisible: '95606c4ce163de297628bad2015111fd2200cd91b67729ba28fc7b9752b623c3'
 - takeScreenshot: 'device-lab-dark'
+# Slow swipes: a fast fling on a slow emulator can carry the small label past the screen
+# between two checks.
 - scrollUntilVisible:
     element: 'Buttons'
     direction: DOWN
     centerElement: true
+    speed: 20
     timeout: 90000
 - assertVisible: 'Primary'
 - takeScreenshot: 'gallery-dark'
