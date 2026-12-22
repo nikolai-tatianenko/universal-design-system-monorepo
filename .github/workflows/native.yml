@@ -102,7 +102,13 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: MOBILE_E2E_SKIP_BUILD=1 pnpm exec nx run mobile:e2e-android --output-style=static
+          # The runner has 4 vCPUs; the action's default of 2 cores left the launcher starved, and
+          # its "isn't responding" dialog covered the app (run 51159036638).
+          cores: 4
+          ram-size: 4096M
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            MOBILE_E2E_SKIP_BUILD=1 pnpm exec nx run mobile:e2e-android --output-style=static
       - name: Upload Android runtime evidence
         if: always() && inputs.e2e
         uses: actions/upload-artifact@v4

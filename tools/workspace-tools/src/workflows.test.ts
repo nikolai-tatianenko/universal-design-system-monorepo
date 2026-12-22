@@ -738,6 +738,18 @@ describe('native.yml', () => {
     expect(android.steps[emulator]?.with).toMatchObject({ 'disable-linux-hw-accel': false });
   });
 
+  // A system "Pixel Launcher isn't responding" dialog covered the app on a 2-core emulator.
+  it('gives the emulator the runner cores and hides system error dialogs', () => {
+    const android = job(load('native.yml'), 'android');
+    const emulator = android.steps.find((s) =>
+      s.uses?.startsWith('reactivecircus/android-emulator-runner@'),
+    );
+    expect(emulator?.with).toMatchObject({ cores: 4, 'ram-size': '4096M' });
+    const script = String(emulator?.with?.script).trim().split('\n');
+    expect(script[0]).toBe('adb shell settings put global hide_error_dialogs 1');
+    expect(script.at(-1)).toContain('nx run mobile:e2e-android');
+  });
+
   it('checks the Swift version before building', () => {
     const build = ios.steps.findIndex((s) => s.name === 'Build for the simulator');
     expect(ios.steps.indexOf(versions)).toBeLessThan(build);
