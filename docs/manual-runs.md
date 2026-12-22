@@ -38,12 +38,15 @@ use `git commit --no-verify` or `git push --no-verify`. To remove them, run
 
 From **Actions → workflow → Run workflow**, or with the GitHub CLI:
 
-| Workflow                      | What it runs                                                                                                                             | Example                                                                    |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `CI (manual)`                 | QualityGate: all gates or a selection; optional commit status / PR report / remote-cache write / Storybook artifact                      | `gh workflow run ci.yml --ref <branch> -f gates=all`                       |
-| `Native builds (manual)`      | `mobile:build-android` and/or `mobile:build-ios` (Debug or Release), artifacts uploaded                                                  | `gh workflow run native.yml --ref <branch> -f android=true -f ios=true`    |
-| `Desktop installers (manual)` | Unsigned Electron (AppImage/DMG/NSIS) and Tauri (AppImage + deb/DMG/NSIS) builds, artifacts uploaded; Linux always, macOS/Windows opt-in | `gh workflow run desktop.yml --ref <branch> -f macos=true -f windows=true` |
-| `Release`                     | `nx release` (dry run by default; a real one only from `main`: a read-only `build` job, then `release` publishes)                        | `gh workflow run release.yml -f dry-run=false`                             |
+| Workflow                      | What it runs                                                                                                                                | Example                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `CI (manual)`                 | QualityGate: all gates or a selection; optional commit status / PR report / remote-cache write / Storybook artifact                         | `gh workflow run ci.yml --ref <branch> -f gates=all`                       |
+| `Native builds (manual)`      | `mobile:build-android` and/or `mobile:build-ios` (Debug or Release), artifacts uploaded; `e2e` adds the Android Maestro flow on an emulator | `gh workflow run native.yml --ref <branch> -f android=true -f ios=true`    |
+| `Desktop installers (manual)` | Unsigned Electron (AppImage/DMG/NSIS) and Tauri (AppImage + deb/DMG/NSIS) builds, artifacts uploaded; Linux always, macOS/Windows opt-in    | `gh workflow run desktop.yml --ref <branch> -f macos=true -f windows=true` |
+| `Release`                     | `nx release` (dry run by default; a real one only from `main`: a read-only `build` job, then `release` publishes)                           | `gh workflow run release.yml -f dry-run=false`                             |
+
+`native.yml` cancels an earlier run on the same branch (`cancel-in-progress`), so start Android
+and iOS in one run (`-f android=true -f ios=true`) rather than as two dispatches.
 
 `CI (manual)` installs only what the selected gates use: WebKitGTK and the Rust cache for
 `lint-native` and `tests`, clang-format for `format`, Xvfb and Chromium for `e2e`. The apt packages

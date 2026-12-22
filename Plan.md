@@ -221,7 +221,21 @@ an item is done only when it has been **run and verified**, not when it merely c
   - [ ] Galaxy Tab S7 (Android tablet): rerun `device-lab.yaml` once it is connected again; the
         theme assertions now match by id.
   - [ ] Upgrade the local Maestro from 2.0.2 to 2.11.0 (the version CI and
-        `apps/mobile/expo/scripts/maestro.mjs` expect), then rerun both phone flows.
+        `apps/mobile/expo/scripts/maestro.mjs` expect), then rerun the iOS phone flow locally.
+        Android already passes on CI with 2.11.0 (below).
+- [x] **Native builds and Android E2E on GitHub with the current code** (2026-12-22). The last
+      native run had been on 2026-11-19, before the rename and the Nx build targets.
+  - iOS Release simulator build on `macos-26` (Xcode 26.6, Swift 6.3.3), run 51140819099,
+    `ios-Release-simulator-app` 19 MB. `macos-15` failed: its Xcode 16.4 / Swift 6.1 cannot
+    build Expo SDK 58's `ExpoModulesJSI` (Swift tools 6.2); a version check now fails early.
+  - Android Release APK, Kotlin lint and C++ tests, then the full `device-lab.yaml` Maestro
+    2.11.0 flow on an API 35 emulator: **passed** (run 51166267831, 2 min 33 s, all 9
+    screenshots). Fixes on the way, each from a screen dump the runner now prints on failure:
+    - `/dev/kvm` opened by a udev rule; without it the emulator refused to start (`-accel off`).
+    - The flow scrolls to the hash text itself; on a Pixel 6 screen the result container was
+      visible while the badge and hash were still under the fold. The gallery scroll is slower.
+    - 4 cores / 4 GB for the emulator, a minute for the launcher to settle, and the flow taps
+      "Wait" on a launcher "isn't responding" dialog (it covered the app twice).
 - [x] **Make the repository public** (portfolio), 2026-11-29, after a full-history secret scan.
   - [x] npm provenance back on in `release.yml` (`id-token: write` + `NPM_CONFIG_PROVENANCE`),
         enforced by `workflows.test.ts`.
